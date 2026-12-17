@@ -385,6 +385,16 @@
                 return () => window.removeEventListener('resize', onResize);
             }, []);
 
+            // Close dictionary modal cleanly on Escape key press
+            useEffect(() => {
+                if (!dictModalOpen) return;
+                const onKeyDown = (e) => {
+                    if (e.key === 'Escape') setDictModalOpen(false);
+                };
+                window.addEventListener('keydown', onKeyDown);
+                return () => window.removeEventListener('keydown', onKeyDown);
+            }, [dictModalOpen]);
+
             // Timer tick
             useEffect(() => {
                 if (!timerRunning) return;
