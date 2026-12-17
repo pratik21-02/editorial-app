@@ -160,7 +160,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useMemo } = React;
+        const { useState, useEffect, useMemo, useRef } = React;
 
         /* =========================================================
            MINIMAL 1.5px STROKE ICONS (Quiet Chrome — Zero Emojis)
@@ -302,10 +302,31 @@
             return chunks;
         }
 
+        /* Helper: build live data.json URLs so GitHub Pages always gets fresh bot commits */
+        function getDataSourceUrls() {
+            const stamp = Date.now();
+            const urls = [];
+            const host = window.location.hostname || '';
+
+            // On GitHub Pages, fetch directly from main branch raw URL first because
+            // GITHUB_TOKEN bot pushes do not automatically trigger Pages branch rebuilds.
+            if (host.endsWith('.github.io')) {
+                const owner = host.replace('.github.io', '');
+                const pathSegments = (window.location.pathname || '').split('/').filter(Boolean);
+                const repo = pathSegments[0] || `${owner}.github.io`;
+                urls.push(`https://raw.githubusercontent.com/${owner}/${repo}/main/data.json?t=${stamp}`);
+            }
+
+            // Fallback to local relative data.json (works on localhost, custom domains, or Actions deploys)
+            urls.push(`./data.json?t=${stamp}`);
+            return urls;
+        }
+
         function App() {
             const [articles, setArticles] = useState([]);
             const [selectedId, setSelectedId] = useState(null);
             const [dataSource, setDataSource] = useState('loading'); // 'loading' | 'live' | 'sample'
+            const lastLoadedDateRef = useRef(new Date().toISOString().split('T')[0]);
 
             // Layout & Navigation
             const [view, setView] = useState('editorial'); // 'editorial' | 'vocab'
@@ -333,45 +354,51 @@
                 setTimeout(() => setToast(null), 3200);
             };
 
-            // Load live data.json with silent fallback
-            const loadEditorials = async () => {
-                setDataSource('loading');
-                try {
-                    const res = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
-                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+            // Load fresh data.json (raw main branch first on GitHub Pages, then local ./data.json)
+            const loadEditorials = async (silent = false) => {
+                if (!silent) setDataSource('loading');
+                const urls = getDataSourceUrls();
 
-                    const text = await res.text();
-                    if (!text || !text.trim()) throw new Error('data.json is empty');
+                for (let i = 0; i < urls.length; i++) {
+                    try {
+                        const res = await fetch(urls[i], { cache: 'no-store' });
+                        if (!res.ok) continue;
 
-                    const parsed = JSON.parse(text);
-                    if (!Array.isArray(parsed) || parsed.length === 0) {
-                        throw new Error('data.json contains 0 articles');
+                        const text = await res.text();
+                        if (!text || !text.trim()) continue;
+
+                        const parsed = JSON.parse(text);
+                        if (!Array.isArray(parsed) || parsed.length === 0) continue;
+
+                        const normalized = parsed.map((art, idx) => ({
+                            id: art.id || `live-${idx}`,
+                            date: art.date || new Date().toISOString().split('T')[0],
+                            title: art.title || 'Untitled Editorial',
+                            theme: art.theme || 'Editorial',
+                            readTime: art.readTime || `${Math.max(1, Math.round((art.content || '').split(/\s+/).length / 200))} min`,
+                            centralIdea: art.centralIdea || '',
+                            tone: art.tone || '',
+                            skimming: Array.isArray(art.skimming) ? art.skimming : [],
+                            content: art.content || '',
+                            grammar: art.grammar || '',
+                            vocab: Array.isArray(art.vocab) ? art.vocab : [],
+                            idioms: Array.isArray(art.idioms) ? art.idioms : []
+                        }));
+
+                        setArticles(normalized);
+                        setSelectedId(normalized[0].id);
+                        setDataSource('live');
+                        lastLoadedDateRef.current = new Date().toISOString().split('T')[0];
+                        return;
+                    } catch (err) {
+                        // Try next source URL silently
                     }
-
-                    // Normalize articles to prevent crashes if any optional AI field is missing
-                    const normalized = parsed.map((art, idx) => ({
-                        id: art.id || `live-${idx}`,
-                        date: art.date || new Date().toISOString().split('T')[0],
-                        title: art.title || 'Untitled Editorial',
-                        theme: art.theme || 'Editorial',
-                        readTime: art.readTime || `${Math.max(1, Math.round((art.content || '').split(/\s+/).length / 200))} min`,
-                        centralIdea: art.centralIdea || '',
-                        tone: art.tone || '',
-                        skimming: Array.isArray(art.skimming) ? art.skimming : [],
-                        content: art.content || '',
-                        grammar: art.grammar || '',
-                        vocab: Array.isArray(art.vocab) ? art.vocab : [],
-                        idioms: Array.isArray(art.idioms) ? art.idioms : []
-                    }));
-
-                    setArticles(normalized);
-                    setSelectedId(normalized[0].id);
-                    setDataSource('live');
-                } catch (err) {
-                    setArticles(SAMPLE_ARTICLES);
-                    setSelectedId(SAMPLE_ARTICLES[0].id);
-                    setDataSource('sample');
                 }
+
+                setArticles(SAMPLE_ARTICLES);
+                setSelectedId(SAMPLE_ARTICLES[0].id);
+                setDataSource('sample');
+                lastLoadedDateRef.current = new Date().toISOString().split('T')[0];
             };
 
             useEffect(() => {
@@ -381,8 +408,23 @@
                     if (window.innerWidth >= 1024) setSidebarOpen(true);
                     else setSidebarOpen(false);
                 };
+
+                // If user keeps the tab open overnight, auto-refresh when they return the next day
+                const onVisibilityChange = () => {
+                    if (document.visibilityState === 'visible') {
+                        const currentDay = new Date().toISOString().split('T')[0];
+                        if (currentDay !== lastLoadedDateRef.current) {
+                            loadEditorials(true);
+                        }
+                    }
+                };
+
                 window.addEventListener('resize', onResize);
-                return () => window.removeEventListener('resize', onResize);
+                document.addEventListener('visibilitychange', onVisibilityChange);
+                return () => {
+                    window.removeEventListener('resize', onResize);
+                    document.removeEventListener('visibilitychange', onVisibilityChange);
+                };
             }, []);
 
             // Close dictionary modal cleanly on Escape key press
@@ -691,9 +733,9 @@
                                 </button>
 
                                 <button
-                                    onClick={loadEditorials}
+                                    onClick={() => loadEditorials(false)}
                                     className="p-2 text-muted hover:text-ink rounded-md hover:bg-surface transition-colors"
-                                    title="Re-sync data.json"
+                                    title="Re-sync latest editorials"
                                     aria-label="Re-sync archive"
                                 >
                                     <RefreshIcon size={15} />
