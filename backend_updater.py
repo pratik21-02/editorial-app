@@ -87,31 +87,44 @@ def fetch_latest_editorials():
             art_soup = BeautifulSoup(art_resp.content, 'html.parser')
             
             # The Guardian uses <p> tags natively. We scrape all of them.
-            paragraphs = art_soup.find_all('p')
+            body = art_soup.select_one('[data-gu-name="body"]') or art_soup
+            paragraphs = body.find_all('p')
             
             content_pieces = []
             for p in paragraphs:
                 text = p.text.strip()
                 # Filter out standard ad/promo/newsletter texts
-                if len(text) > 50 and "Sign up" not in text and "Subscribe" not in text and "newsletter" not in text:
+                if len(text) > 50 and "Sign up" not in text and "Subscribe" not in text and "newsletter" not in text.lower():
                     content_pieces.append(text)
             
-            full_content = " ".join(content_pieces)
+            # Join with double newlines so the editorial UI renders proper paragraphs
+            full_content = "\n\n".join(content_pieces)
             
             if len(full_content) < 300:
                  print(f"Warning: Scraped content for '{title}' is too short. Skipping.")
                  continue
 
-            # Limit to ~800 words to save AI processing tokens & ensure CAT RC length
+            # Limit to ~800 words while preserving paragraph breaks
             words = full_content.split()
             if len(words) > 800:
-                full_content = " ".join(words[:800]) + "..."
+                trimmed = []
+                count = 0
+                for para in content_pieces:
+                    p_words = para.split()
+                    if count + len(p_words) > 800:
+                        remaining = 800 - count
+                        if remaining > 20:
+                            trimmed.append(" ".join(p_words[:remaining]) + "...")
+                        break
+                    trimmed.append(para)
+                    count += len(p_words)
+                full_content = "\n\n".join(trimmed)
                 
             if full_content:
                     articles.append({
                         "title": title,
                         "content": full_content,
-                        "theme": "Global Affairs / CAT Standard Read"
+                        "theme": "Global Affairs"
                     })
                 
     except Exception as e:
@@ -119,36 +132,59 @@ def fetch_latest_editorials():
         
     return articles
 
+# Ordered list of active Gemini models (fallback chain so deprecations never break the bot)
+MODEL_CANDIDATES = [
+    "gemini-3.5-flash-lite",
+    "gemini-3.6-flash",
+    "gemini-4-hydrogen",
+]
+
 def process_article_with_ai(article):
     """Sends the article to Gemini AI to get CAT-level analysis in JSON format."""
     print(f"Sending to AI: {article['title']}")
     
     prompt = f"Article Title: {article['title']}\n\nContent:\n{article['content']}"
     
-    try:
-        # UPDATED: Using gemini-3.5-flash (The currently supported model)
-        response = client.models.generate_content(
-            model='gemini-3.5-flash',
-            contents=SYSTEM_PROMPT + "\n\n" + prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.3,
+    last_error = None
+    for model_name in MODEL_CANDIDATES:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=SYSTEM_PROMPT + "\n\n" + prompt,
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                    temperature=0.3,
+                )
             )
-        )
-        ai_analysis = json.loads(response.text)
-        
-        return {
-            "id": f"art-{int(time.time())}-{hash(article['title']) % 10000}",
-            "date": datetime.now().strftime("%Y-%m-%d"),
-            "title": article["title"],
-            "content": article["content"],
-            "theme": article["theme"],
-            "readTime": f"{max(1, len(article['content'].split()) // 200)} min", 
-            **ai_analysis 
-        }
-    except Exception as e:
-        print(f"Error AI processing '{article['title']}': {e}")
-        return None
+            raw_text = (response.text or "").strip()
+            # Strip accidental markdown code fences if present
+            if raw_text.startswith("```"):
+                raw_text = raw_text.strip("`").replace("json\n", "", 1).strip()
+
+            ai_analysis = json.loads(raw_text)
+            print(f"Processed successfully using {model_name}")
+
+            return {
+                "id": f"art-{int(time.time())}-{abs(hash(article['title'])) % 10000}",
+                "date": datetime.now().strftime("%Y-%m-%d"),
+                "title": article["title"],
+                "content": article["content"],
+                "theme": article["theme"],
+                "readTime": f"{max(1, len(article['content'].split()) // 200)} min",
+                "centralIdea": ai_analysis.get("centralIdea", ""),
+                "tone": ai_analysis.get("tone", ""),
+                "skimming": ai_analysis.get("skimming", []),
+                "grammar": ai_analysis.get("grammar", ""),
+                "vocab": ai_analysis.get("vocab", []),
+                "idioms": ai_analysis.get("idioms", []),
+            }
+        except Exception as e:
+            print(f"Model '{model_name}' failed for '{article['title']}': {e}")
+            last_error = e
+            continue
+
+    print(f"All models failed for '{article['title']}': {last_error}")
+    return None
 
 # ==========================================
 # 4. DATABASE MANAGEMENT
