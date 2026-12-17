@@ -1,0 +1,58 @@
+# Workflow ka naam (GitHub Actions tab mein yahi dikhega)
+name: Daily Editorial Fetcher
+
+# Kab-kab yeh automation chalega
+on:
+  schedule:
+    # UTC 06:00 = Subah 11:30 AM IST (India time)
+    # Agar subah 6:00 AM IST chalana ho, toh ise '30 0 * * *' kar sakte hain
+    - cron: '0 6 * * *'
+  # Manual trigger button ("Run workflow") enable karne ke liye
+  workflow_dispatch:
+
+# Bot ko repository mein data.json commit/push karne ki permission
+permissions:
+  contents: write
+
+jobs:
+  update-data:
+    # Latest Ubuntu Linux server par run hoga
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Repository ka code server par download karna
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      # Step 2: Python 3.11 setup (Google SDK warnings avoid karne ke liye)
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      # Step 3: Required Python libraries install karna
+      # Note: Naya 'google-genai' SDK use ho raha hai (purana google-generativeai deprecated hai)
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install requests google-genai beautifulsoup4 lxml
+
+      # Step 4: Python scraper + Gemini AI analyzer chalana
+      # API Key safely GitHub Secrets se inject hogi (kabhi reveal nahi hogi)
+      - name: Run Backend Updater Script
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          python backend_updater.py
+
+      # Step 5: Updated data.json ko wapas GitHub repo mein save (commit & push) karna
+      - name: Commit and push changes (data.json)
+        run: |
+          git config --global user.name 'GitHub Actions Bot'
+          git config --global user.email 'actions@github.com'
+          touch data.json
+          git add -f data.json
+          git diff --quiet && git diff --staged --quiet || (git commit -m "Auto-update daily CAT editorials" && git push)
