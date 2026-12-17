@@ -136,6 +136,7 @@ def fetch_latest_editorials():
 MODEL_CANDIDATES = [
     "gemini-3.5-flash-lite",
     "gemini-3.6-flash",
+    "gemini-3.8-flash",
     "gemini-4-hydrogen",
 ]
 
@@ -148,12 +149,13 @@ def process_article_with_ai(article):
     last_error = None
     for model_name in MODEL_CANDIDATES:
         try:
+            # Note: temperature/top_p/top_k are deprecated on Gemini 3.5 Flash-Lite, 3.6+ & 4 models
             response = client.models.generate_content(
                 model=model_name,
-                contents=SYSTEM_PROMPT + "\n\n" + prompt,
+                contents=prompt,
                 config=types.GenerateContentConfig(
+                    system_instruction=SYSTEM_PROMPT,
                     response_mime_type="application/json",
-                    temperature=0.3,
                 )
             )
             raw_text = (response.text or "").strip()
