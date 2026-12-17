@@ -3,391 +3,1256 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>CAT Editorial App</title>
-    
+    <title>CAT Editorial — Daily Reading Desk</title>
+
     <!-- React & ReactDOM -->
     <script crossorigin src="https://unpkg.com/react@18.3.1/umd/react.production.min.js"></script>
     <script crossorigin src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
-    
-    <!-- Babel for JSX compilation -->
+
+    <!-- Babel for in-browser JSX -->
     <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
-    
+
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
-    
-    <!-- html2pdf for PDF generation -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- html2pdf for typeset PDF export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.2/html2pdf.bundle.min.js"></script>
+
+    <!-- Editorial Typography: Newsreader (serif), DM Sans (UI), JetBrains Mono (metadata) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        serif: ['Newsreader', 'Georgia', 'serif'],
+                        sans: ['DM Sans', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        paper: '#FAF9F6',
+                        surface: '#F3F1EB',
+                        ink: '#181715',
+                        muted: '#6B675E',
+                        subtle: '#9A958A',
+                        rule: '#E5E1D8',
+                        accent: '#B53824',
+                        'accent-soft': '#F8ECE9',
+                    }
+                }
+            }
+        };
+    </script>
 
     <style>
-        body { font-family: 'Inter', sans-serif; }
-        
-        .highlight-word { display: inline-block; transition: all 0.2s ease; }
-        .highlight-word:hover { color: #2563eb; background-color: #eff6ff; border-radius: 0.25rem; padding: 0 0.25rem; margin: 0 -0.25rem; }
+        /* Base editorial canvas */
+        html, body {
+            background-color: #FAF9F6;
+            color: #181715;
+            font-family: 'DM Sans', system-ui, sans-serif;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
 
-        ::-webkit-scrollbar { width: 8px; height: 8px; }
-        ::-webkit-scrollbar-track { background: #f1f5f9; }
-        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
-        
-        .exporting-pdf .no-print { display: none !important; }
-        .exporting-pdf { background-color: white !important; }
-        .exporting-pdf #content-to-export { padding: 0 !important; margin: 0 !important; max-width: none !important; width: 100% !important; }
-        .exporting-pdf table { width: 100% !important; border-collapse: collapse; }
-        .exporting-pdf td, .exporting-pdf th { word-wrap: break-word !important; white-space: normal !important; }
-        
-        @keyframes pulse-ring { 0% { transform: scale(.33); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7); } 80%, 100% { transform: scale(1); box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); } }
-        .loading-ring { animation: pulse-ring 2s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
+        /* Editorial reading rhythm */
+        .editorial-body {
+            font-family: 'Newsreader', Georgia, serif;
+            font-size: 1.175rem;
+            line-height: 1.85;
+            color: #23211E;
+            font-optical-sizing: auto;
+        }
+
+        .editorial-body p + p {
+            margin-top: 1.35em;
+        }
+
+        /* Subtle drop cap for the opening paragraph */
+        .editorial-body p:first-of-type::first-letter {
+            font-family: 'Newsreader', Georgia, serif;
+            float: left;
+            font-size: 3.4rem;
+            line-height: 0.85;
+            padding-right: 0.55rem;
+            padding-top: 0.25rem;
+            font-weight: 500;
+            color: #181715;
+        }
+
+        /* Signature detail: restrained terracotta underline for CAT vocabulary */
+        .vocab-token {
+            font-weight: 500;
+            color: #181715;
+            border-bottom: 1.5px dotted rgba(181, 56, 36, 0.55);
+            cursor: pointer;
+            transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+            border-radius: 2px;
+            padding: 0 1px;
+        }
+
+        .vocab-token:hover {
+            background-color: #F8ECE9;
+            border-bottom-color: #B53824;
+            color: #8F2818;
+        }
+
+        /* Quiet, minimal scrollbar */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #D9D4C8; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #B8B2A5; }
+
+        /* Crisp entrance motion */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-entry {
+            animation: fadeSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Bulletproof PDF Export mode */
+        .exporting-pdf header,
+        .exporting-pdf aside,
+        .exporting-pdf .no-print {
+            display: none !important;
+        }
+        .exporting-pdf,
+        .exporting-pdf body {
+            background-color: #FFFFFF !important;
+        }
+        .exporting-pdf #content-to-export {
+            margin: 0 !important;
+            padding: 24px 32px !important;
+            width: 100% !important;
+            max-width: 100% !important;
+            background-color: #FFFFFF !important;
+            box-sizing: border-box !important;
+        }
+        .exporting-pdf .editorial-body p:first-of-type::first-letter {
+            float: none !important;
+            font-size: inherit !important;
+            line-height: inherit !important;
+            padding: 0 !important;
+        }
+        .exporting-pdf .pdf-block {
+            display: block !important;
+        }
+        .exporting-pdf table {
+            width: 100% !important;
+            table-layout: fixed !important;
+            border-collapse: collapse !important;
+        }
+        .exporting-pdf td, .exporting-pdf th {
+            word-wrap: break-word !important;
+            white-space: normal !important;
+        }
+        .exporting-pdf h2, .exporting-pdf h3, .exporting-pdf tr, .exporting-pdf li {
+            page-break-inside: avoid !important;
+            break-inside: avoid !important;
+        }
     </style>
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body>
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect } = React;
+        const { useState, useEffect, useMemo, useRef } = React;
 
-        const Icon = ({ d, size=24, cls="" }) => (
-            <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={cls} dangerouslySetInnerHTML={{__html: d}} />
+        /* =========================================================
+           MINIMAL 1.5px STROKE ICONS (Quiet Chrome — Zero Emojis)
+           ========================================================= */
+        const Icon = ({ children, size = 16, className = "" }) => (
+            <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width={size}
+                height={size}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.65"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                className={className}
+            >
+                {children}
+            </svg>
         );
-        
-        const icons = {
-            Book: '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
-            Menu: '<line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="18" y2="18"/>',
-            X: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
-            Search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
-            Calendar: '<rect width="18" height="18" x="3" y="4" rx="2" ry="2"/><line x1="16" x2="16" y1="2" y2="6"/><line x1="8" x2="8" y1="2" y2="6"/><line x1="3" x2="21" y1="10" y2="10"/>',
-            Clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
-            Download: '<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/>',
-            Brain: '<path d="M12 4.5a2.5 2.5 0 0 0-4.96-.46 2.5 2.5 0 0 0-1.98 3 2.5 2.5 0 0 0-1.32 4.24 3 3 0 0 0 .34 5.58 2.5 2.5 0 0 0 2.96 3.08 2.5 2.5 0 0 0 4.91.05L12 20V4.5Z"/><path d="M16 8V5c0-1.1.9-2 2-2"/><path d="M12 13h4"/><path d="M12 17h6"/><path d="M12 9h6"/><path d="M18 13v-1"/><path d="M18 17v-1"/>',
-            File: '<path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z"/><polyline points="14 2 14 8 20 8"/><line x1="16" x2="8" y1="13" y2="13"/><line x1="16" x2="8" y1="17" y2="17"/><line x1="10" x2="8" y1="9" y2="9"/>',
-            Lang: '<path d="m5 8 6 6"/><path d="m4 14 6-6 2-3"/><path d="M2 5h12"/><path d="M7 2h1"/><path d="m22 22-5-10-5 10"/><path d="M14 18h6"/>',
-            Loader: '<path d="M21 12a9 9 0 1 1-6.219-8.56"/>',
-            Vol: '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>'
-        };
 
-        const FALLBACK_DATA = [{
-            id: "fallback-1",
-            date: new Date().toISOString().split('T')[0],
-            title: "Analyzing the Indian Express Data Fetch",
-            content: "Currently waiting for the GitHub Actions bot to fetch the actual data. If you see this, either the bot is currently running, or the JSON data returned an error. Check the GitHub Actions tab.",
-            theme: "System Setup", readTime: "1 min", centralIdea: "The system is waiting for Python bot data.", tone: "Informative",
-            skimming: ["Wait for bot to finish.", "Refresh the page."],
-            vocab: [{word: "Fetch", english: "Go for and then bring back", gujarati: "લાવવું", pos: "Verb"}],
-            idioms: []
-        }];
+        const MenuIcon = (p) => <Icon {...p}><line x1="4" x2="20" y1="8" y2="8"/><line x1="4" x2="20" y1="16" y2="16"/></Icon>;
+        const CloseIcon = (p) => <Icon {...p}><path d="M18 6 6 18"/><path d="m6 6 12 12"/></Icon>;
+        const SearchIcon = (p) => <Icon {...p}><circle cx="11" cy="11" r="7.5"/><path d="m20 20-3.8-3.8"/></Icon>;
+        const DownloadIcon = (p) => <Icon {...p}><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 20h16"/></Icon>;
+        const RefreshIcon = (p) => <Icon {...p}><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></Icon>;
+        const PlayIcon = (p) => <Icon {...p}><polygon points="6 4 20 12 6 20 6 4"/></Icon>;
+        const PauseIcon = (p) => <Icon {...p}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></Icon>;
+        const ResetIcon = (p) => <Icon {...p}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></Icon>;
+        const ArrowUpRightIcon = (p) => <Icon {...p}><path d="M7 17 17 7"/><path d="M7 7h10v10"/></Icon>;
+
+        /* =========================================================
+           FALLBACK SAMPLE ARCHIVE (Used only if data.json is empty)
+           ========================================================= */
+        const SAMPLE_ARTICLES = [
+            {
+                id: "sample-1",
+                date: new Date().toISOString().split('T')[0],
+                title: "The AI Conundrum: Balancing Innovation and Regulatory Restraint",
+                theme: "Technology & Policy",
+                readTime: "3 min",
+                centralIdea: "Governments must craft nuanced AI governance that curbs algorithmic bias and privacy erosion without hobbling technological progress.",
+                tone: "Analytical, Measured",
+                skimming: [
+                    "Rapid AI adoption has shifted global industrial baselines while exposing regulatory gaps.",
+                    "Core policy tension: mitigating systemic harms without freezing innovation.",
+                    "Both extremes fail—draconian rules stifle growth, while laissez-faire policies invite social fallout.",
+                    "International alignment is essential to establish coherent, enforceable standards."
+                ],
+                content: "The rapid proliferation of Artificial Intelligence has catalyzed a paradigm shift across global industries. However, this unbridled innovation brings forth a convoluted regulatory conundrum. Policymakers are scrambling to formulate frameworks that mitigate risks like algorithmic bias and data privacy without stifling technological advancement.\n\nA draconian approach could unequivocally hobble economic growth, while a laissez-faire stance might precipitate unforeseen societal ramifications. Ultimately, the onus lies on international coalitions to orchestrate a harmonized set of guidelines, ensuring AI acts as a ubiquitous equalizer rather than a disruptive force.",
+                grammar: "Preposition + gerund ('without stifling') expresses a concurrent negative condition cleanly, avoiding a wordy subordinate clause.",
+                vocab: [
+                    { word: "Proliferation", english: "Rapid increase in number or spread", gujarati: "ઝડપી વધારો", pos: "Noun", synonyms: "Escalation, Multiplication", antonyms: "Decline, Depletion" },
+                    { word: "Conundrum", english: "A confusing and difficult problem", gujarati: "જટિલ કોયડો", pos: "Noun", synonyms: "Dilemma, Enigma", antonyms: "Resolution, Clarity" },
+                    { word: "Draconian", english: "Excessively harsh and severe", gujarati: "અત્યંત કડક", pos: "Adjective", synonyms: "Stringent, Rigorous", antonyms: "Lenient, Mild" },
+                    { word: "Hobble", english: "To restrict or impede the progress of", gujarati: "અવરોધવું", pos: "Verb", synonyms: "Hinder, Hamper", antonyms: "Facilitate, Accelerate" }
+                ],
+                idioms: [
+                    { idiom: "Laissez-faire stance", meaning: "A policy of minimal intervention, letting markets or systems self-regulate.", gujarati: "દખલગીરી વિનાની નીતિ" }
+                ]
+            },
+            {
+                id: "sample-2",
+                date: new Date(Date.now() - 86400000).toISOString().split('T')[0],
+                title: "Navigating the Macroeconomic Labyrinth of Persistent Inflation",
+                theme: "Global Economy",
+                readTime: "4 min",
+                centralIdea: "Central banks face a narrow path in tightening monetary policy enough to tame inflation without tipping vulnerable economies into recession.",
+                tone: "Pragmatic, Cautious",
+                skimming: [
+                    "Persistent inflation forced aggressive monetary tightening worldwide.",
+                    "Hawkish rate hikes risk cooling economies too sharply and triggering contraction.",
+                    "Emerging markets absorb disproportionate shock through capital flight.",
+                    "A calibrated policy cadence is needed to engineer a soft landing."
+                ],
+                content: "Central banks worldwide find themselves navigating a precarious macroeconomic labyrinth. The relentless surge in inflation has necessitated an aggressive tightening of monetary policy, pushing interest rates to unprecedented heights.\n\nThis hawkish maneuver, intended to cool down an overheated economy, inadvertently flirts with the peril of triggering a recession. Emerging markets are particularly vulnerable, facing capital flight as investors flock to safer havens. A calibrated approach is indispensable to engineer a soft landing, averting a full-blown economic contraction while restoring price stability.",
+                grammar: "'Inadvertently flirts with the peril' pairs a manner adverb with figurative verbal phrasing to underscore an unintended risk arising from deliberate action.",
+                vocab: [
+                    { word: "Precarious", english: "Uncertain and dangerously unstable", gujarati: "અનિશ્ચિત / જોખમી", pos: "Adjective", synonyms: "Perilous, Fragile", antonyms: "Stable, Secure" },
+                    { word: "Relentless", english: "Unceasingly intense; oppressive", gujarati: "સતત / અવિરત", pos: "Adjective", synonyms: "Incessant, Persistent", antonyms: "Intermittent, Sporadic" },
+                    { word: "Hawkish", english: "Favoring tight monetary policy and higher rates", gujarati: "કડક નાણાકીય નીતિનું સમર્થક", pos: "Adjective", synonyms: "Aggressive, Tightening", antonyms: "Dovish, Accommodative" },
+                    { word: "Indispensable", english: "Absolutely essential; impossible to do without", gujarati: "અનિવાર્ય", pos: "Adjective", synonyms: "Crucial, Vital", antonyms: "Dispensable, Optional" }
+                ],
+                idioms: [
+                    { idiom: "Capital flight", meaning: "Rapid outflow of financial assets from a country due to economic instability.", gujarati: "દેશમાંથી મૂડીનું ઝડપી સ્થળાંતર" },
+                    { idiom: "Soft landing", meaning: "Slowing economic growth enough to curb inflation without causing a recession.", gujarati: "મંદી વિના અર્થતંત્રને સ્થિર કરવું" }
+                ]
+            },
+            {
+                id: "sample-3",
+                date: new Date(Date.now() - 172800000).toISOString().split('T')[0],
+                title: "The Ecological Imperative: Moving Beyond Summit Rhetoric",
+                theme: "Environment & Society",
+                readTime: "3 min",
+                centralIdea: "Climate diplomacy must shift from performative pledges to structural energy transitions and equitable financing for marginalized communities.",
+                tone: "Critical, Urgent",
+                skimming: [
+                    "High-profile climate summits often obscure urgency behind empty pledges.",
+                    "Implementation lags far behind stated net-zero targets.",
+                    "Energy transition demands structural changes in consumption, not mere rhetoric.",
+                    "Environmental harm deepens socio-economic divides, requiring firm financial commitments."
+                ],
+                content: "The discourse surrounding climate change often devolves into mere lip service, obfuscating the urgent ecological imperative. While nations pledge ambitious net-zero targets at ostentatious summits, the tangible implementation on the ground remains woefully inadequate.\n\nThe transition to renewable energy architectures requires not just rhetoric, but a radical overhaul of systemic consumption patterns. Furthermore, the disproportionate impact of environmental degradation on marginalized communities exacerbates existing socio-economic fault lines. True sustainability demands unequivocal financial commitments and a repudiation of fossil fuel dependency.",
+                grammar: "Correlative conjunction ('not just X, but Y') sharpens contrast and places rhetorical weight on the systemic reform required.",
+                vocab: [
+                    { word: "Obfuscating", english: "Making unclear or obscuring the truth", gujarati: "અસ્પષ્ટ કરવું", pos: "Verb", synonyms: "Muddling, Clouding", antonyms: "Clarifying, Elucidating" },
+                    { word: "Ostentatious", english: "Designed to impress through showy display", gujarati: "ભપકાદાર / દેખાડાવાળું", pos: "Adjective", synonyms: "Pretentious, Showy", antonyms: "Modest, Understated" },
+                    { word: "Exacerbates", english: "Makes an existing problem worse", gujarati: "વધુ વણસાવવું", pos: "Verb", synonyms: "Aggravates, Intensifies", antonyms: "Alleviates, Mitigates" },
+                    { word: "Repudiation", english: "Firm rejection of a practice or idea", gujarati: "સ્પષ્ટ અસ્વીકાર", pos: "Noun", synonyms: "Rejection, Renunciation", antonyms: "Endorsement, Acceptance" }
+                ],
+                idioms: [
+                    { idiom: "Lip service", meaning: "Verbal support without concrete action to back it up.", gujarati: "માત્ર શબ્દોની સહમતિ" }
+                ]
+            }
+        ];
+
+        /* Helper: safely format YYYY-MM-DD without timezone shifts */
+        function formatEditorialDate(dateStr, opts = { day: 'numeric', month: 'short', year: 'numeric' }) {
+            if (!dateStr) return '';
+            const parts = dateStr.split('-');
+            if (parts.length === 3) {
+                const d = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+                return d.toLocaleDateString('en-IN', opts);
+            }
+            return new Date(dateStr).toLocaleDateString('en-IN', opts);
+        }
+
+        /* Helper: split long single-block scraped text into readable paragraphs */
+        function splitIntoParagraphs(content) {
+            if (!content) return [];
+            if (content.includes('\n\n')) {
+                return content.split(/\n\n+/).map(p => p.trim()).filter(Boolean);
+            }
+            const sentences = content.match(/[^.!?]+[.!?]+(\s|$)/g);
+            if (!sentences || sentences.length <= 4) return [content];
+            const chunks = [];
+            for (let i = 0; i < sentences.length; i += 3) {
+                chunks.push(sentences.slice(i, i + 3).join('').trim());
+            }
+            return chunks;
+        }
 
         function App() {
             const [articles, setArticles] = useState([]);
-            const [isLoading, setIsLoading] = useState(true);
             const [selectedId, setSelectedId] = useState(null);
-            
-            const [view, setView] = useState('editorial');
-            const [isSidebarOpen, setIsSidebarOpen] = useState(window.innerWidth >= 768);
-            
+            const [dataSource, setDataSource] = useState('loading'); // 'loading' | 'live' | 'sample'
+            const [statusMessage, setStatusMessage] = useState('');
+            const [dismissBanner, setDismissBanner] = useState(false);
+
+            // Layout & Navigation
+            const [view, setView] = useState('editorial'); // 'editorial' | 'vocab'
+            const [sidebarOpen, setSidebarOpen] = useState(window.innerWidth >= 1024);
+
+            // Lexicon / Dictionary Drawer
             const [searchQuery, setSearchQuery] = useState('');
+            const [dictModalOpen, setDictModalOpen] = useState(false);
             const [dictResult, setDictResult] = useState(null);
-            const [isSearching, setIsSearching] = useState(false);
-            const [showDictModal, setShowDictModal] = useState(false);
-            const [exporting, setExporting] = useState(false);
+            const [isSearchingDict, setIsSearchingDict] = useState(false);
+
+            // Vocab Bank Filter
+            const [vocabFilter, setVocabFilter] = useState('');
+
+            // CAT Reading Timer (seconds)
+            const [timerSec, setTimerSec] = useState(0);
+            const [timerRunning, setTimerRunning] = useState(false);
+
+            // PDF state + subtle toast notification (no alert())
+            const [isDownloading, setIsDownloading] = useState(false);
+            const [toast, setToast] = useState(null);
+
+            const showToast = (msg) => {
+                setToast(msg);
+                setTimeout(() => setToast(null), 3200);
+            };
+
+            // Load live data.json with clean fallback
+            const loadEditorials = async () => {
+                setDataSource('loading');
+                setDismissBanner(false);
+                try {
+                    const res = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
+                    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+                    const text = await res.text();
+                    if (!text || !text.trim()) throw new Error('data.json is empty');
+
+                    const parsed = JSON.parse(text);
+                    if (!Array.isArray(parsed) || parsed.length === 0) {
+                        throw new Error('data.json contains 0 articles');
+                    }
+
+                    // Normalize articles to prevent crashes if any optional AI field is missing
+                    const normalized = parsed.map((art, idx) => ({
+                        id: art.id || `live-${idx}`,
+                        date: art.date || new Date().toISOString().split('T')[0],
+                        title: art.title || 'Untitled Editorial',
+                        theme: art.theme || 'Editorial',
+                        readTime: art.readTime || `${Math.max(1, Math.round((art.content || '').split(/\s+/).length / 200))} min`,
+                        centralIdea: art.centralIdea || '',
+                        tone: art.tone || '',
+                        skimming: Array.isArray(art.skimming) ? art.skimming : [],
+                        content: art.content || '',
+                        grammar: art.grammar || '',
+                        vocab: Array.isArray(art.vocab) ? art.vocab : [],
+                        idioms: Array.isArray(art.idioms) ? art.idioms : []
+                    }));
+
+                    setArticles(normalized);
+                    setSelectedId(normalized[0].id);
+                    setDataSource('live');
+                    setStatusMessage('');
+                } catch (err) {
+                    console.info('Falling back to sample CAT archive:', err.message);
+                    setArticles(SAMPLE_ARTICLES);
+                    setSelectedId(SAMPLE_ARTICLES[0].id);
+                    setDataSource('sample');
+                    setStatusMessage(`Live data.json unavailable (${err.message}). Showing sample CAT archive.`);
+                }
+            };
 
             useEffect(() => {
-                const fetchEditorials = async () => {
-                    setIsLoading(true);
-                    try {
-                        // Crash-proof fetching with anti-cache headers
-                        const response = await fetch('./data.json?t=' + new Date().getTime(), {
-                            cache: 'no-store',
-                            headers: {
-                                'Cache-Control': 'no-cache, no-store, must-revalidate',
-                                'Pragma': 'no-cache',
-                                'Expires': '0'
-                            }
-                        });
-                        
-                        if (!response.ok) throw new Error('Data not found');
-                        
-                        const data = await response.json();
-                        
-                        if (!Array.isArray(data) || data.length === 0) {
-                            throw new Error('Data is empty');
-                        }
+                loadEditorials();
 
-                        // Add safe fallbacks to every article to prevent white screen crashes
-                        const safeData = data.map((a, i) => ({
-                            ...a,
-                            id: a.id || `gen-${i}`,
-                            title: a.title || "Untitled Article",
-                            content: a.content || "No content available.",
-                            skimming: Array.isArray(a.skimming) ? a.skimming : [],
-                            vocab: Array.isArray(a.vocab) ? a.vocab : [],
-                            idioms: Array.isArray(a.idioms) ? a.idioms : []
-                        }));
-
-                        setArticles(safeData);
-                        setSelectedId(safeData[0].id);
-                    } catch (error) {
-                        console.log("Using fallback data due to error:", error);
-                        setArticles(FALLBACK_DATA);
-                        setSelectedId(FALLBACK_DATA[0].id);
-                    } finally {
-                        setIsLoading(false);
-                    }
+                const onResize = () => {
+                    if (window.innerWidth >= 1024) setSidebarOpen(true);
+                    else setSidebarOpen(false);
                 };
-
-                fetchEditorials();
-
-                const handleResize = () => setIsSidebarOpen(window.innerWidth >= 768);
-                window.addEventListener('resize', handleResize);
-                return () => window.removeEventListener('resize', handleResize);
+                window.addEventListener('resize', onResize);
+                return () => window.removeEventListener('resize', onResize);
             }, []);
 
-            const handleSearch = async (wordToSearch) => {
-                const word = wordToSearch || searchQuery;
-                if (!word.trim()) return;
-                
-                setIsSearching(true);
-                setShowDictModal(true);
-                setSearchQuery(word);
+            // Timer tick
+            useEffect(() => {
+                if (!timerRunning) return;
+                const id = setInterval(() => setTimerSec(s => s + 1), 1000);
+                return () => clearInterval(id);
+            }, [timerRunning]);
 
-                const allVocab = articles.flatMap(a => a.vocab || []);
-                const localMatch = allVocab.find(v => (v.word || "").toLowerCase() === word.toLowerCase().trim());
+            // Reset reading timer when switching articles
+            useEffect(() => {
+                setTimerSec(0);
+                setTimerRunning(false);
+            }, [selectedId]);
+
+            const formatTimer = (sec) => {
+                const m = String(Math.floor(sec / 60)).padStart(2, '0');
+                const s = String(sec % 60).padStart(2, '0');
+                return `${m}:${s}`;
+            };
+
+            // Group articles by date
+            const groupedArticles = useMemo(() => {
+                return articles.reduce((acc, art) => {
+                    const key = art.date || 'Undated';
+                    if (!acc[key]) acc[key] = [];
+                    acc[key].push(art);
+                    return acc;
+                }, {});
+            }, [articles]);
+
+            const sortedDates = useMemo(() => {
+                return Object.keys(groupedArticles).sort((a, b) => b.localeCompare(a));
+            }, [groupedArticles]);
+
+            const currentArticle = useMemo(
+                () => articles.find(a => a.id === selectedId) || articles[0] || null,
+                [articles, selectedId]
+            );
+
+            const wordCount = useMemo(() => {
+                if (!currentArticle?.content) return 0;
+                return currentArticle.content.trim().split(/\s+/).filter(Boolean).length;
+            }, [currentArticle]);
+
+            const readingWpm = useMemo(() => {
+                if (timerSec < 10 || !wordCount) return null;
+                return Math.round((wordCount / timerSec) * 60);
+            }, [timerSec, wordCount]);
+
+            const allVocabEntries = useMemo(() => {
+                const list = articles.flatMap(a =>
+                    (a.vocab || []).map(v => ({
+                        ...v,
+                        date: a.date,
+                        articleTitle: a.title
+                    }))
+                );
+                if (!vocabFilter.trim()) return list;
+                const q = vocabFilter.toLowerCase();
+                return list.filter(v =>
+                    (v.word || '').toLowerCase().includes(q) ||
+                    (v.english || '').toLowerCase().includes(q) ||
+                    (v.gujarati || '').toLowerCase().includes(q)
+                );
+            }, [articles, vocabFilter]);
+
+            // Dictionary lookup (local CAT vocab first, then Free Dictionary API)
+            const lookupWord = async (rawWord) => {
+                const word = (rawWord ?? searchQuery).trim();
+                if (!word) return;
+
+                setSearchQuery(word);
+                setDictModalOpen(true);
+                setIsSearchingDict(true);
+
+                const localMatch = articles
+                    .flatMap(a => a.vocab || [])
+                    .find(v => (v.word || '').toLowerCase() === word.toLowerCase());
 
                 if (localMatch) {
                     setDictResult({
                         word: localMatch.word,
+                        source: 'Editorial Lexicon',
                         meanings: [{
-                            partOfSpeech: localMatch.pos || "",
-                            definitions: [{ definition: localMatch.english || "", gujarati: localMatch.gujarati || "" }],
-                            synonyms: localMatch.synonyms ? localMatch.synonyms.split(', ') : [],
-                            antonyms: localMatch.antonyms ? localMatch.antonyms.split(', ') : []
+                            partOfSpeech: localMatch.pos || 'Term',
+                            definitions: [{ definition: localMatch.english, gujarati: localMatch.gujarati }],
+                            synonyms: localMatch.synonyms ? localMatch.synonyms.split(',').map(s => s.trim()).filter(Boolean) : [],
+                            antonyms: localMatch.antonyms ? localMatch.antonyms.split(',').map(s => s.trim()).filter(Boolean) : []
                         }]
                     });
-                    setIsSearching(false);
+                    setIsSearchingDict(false);
                     return;
                 }
 
                 try {
-                    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${word.trim()}`);
+                    const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(word)}`);
                     if (!res.ok) throw new Error('Not found');
                     const data = await res.json();
-                    setDictResult({ word: data[0].word, phonetic: data[0].phonetic, meanings: data[0].meanings });
+                    const entry = data[0];
+                    setDictResult({
+                        word: entry.word,
+                        phonetic: entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '',
+                        source: 'Dictionary',
+                        meanings: (entry.meanings || []).map(m => ({
+                            partOfSpeech: m.partOfSpeech,
+                            definitions: (m.definitions || []).slice(0, 2),
+                            synonyms: (m.synonyms || []).slice(0, 4),
+                            antonyms: (m.antonyms || []).slice(0, 4)
+                        }))
+                    });
                 } catch {
-                    setDictResult({ error: "Word not found in dictionary or check your spelling." });
+                    setDictResult({
+                        word,
+                        error: `No entry found for “${word}”. Try the base form of the word.`
+                    });
                 } finally {
-                    setIsSearching(false);
+                    setIsSearchingDict(false);
                 }
             };
 
-            const handleWordSelection = () => {
+            // Double-click or drag-select any single word inside the essay
+            const handleTextSelection = () => {
                 setTimeout(() => {
-                    let text = window.getSelection().toString().trim().replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
-                    if (text && /^[a-zA-Z]+$/.test(text) && !text.includes(' ')) handleSearch(text);
-                }, 100);
+                    const sel = window.getSelection();
+                    if (!sel) return;
+                    const cleaned = sel.toString().trim().replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+                    if (cleaned && /^[a-zA-Z]{2,30}$/.test(cleaned)) {
+                        lookupWord(cleaned);
+                    }
+                }, 80);
             };
 
-            const renderHighlightedText = (text, vocabList) => {
-                if (!vocabList || vocabList.length === 0 || !text) return text;
-                const words = vocabList.map(v => v.word).filter(Boolean);
-                if (words.length === 0) return text;
-                
-                const regex = new RegExp(`\\b(${words.join('|')})\\b`, 'gi');
-                return text.split(regex).map((part, i) => {
-                    const isVocab = words.some(w => w.toLowerCase() === part.toLowerCase());
-                    return isVocab ? (
-                        <strong key={i} onClick={() => handleSearch(part)} className="font-bold text-slate-900 cursor-pointer highlight-word relative z-10">{part}</strong>
-                    ) : part;
+            // Highlight vocabulary words safely (escaping regex chars)
+            const renderParagraph = (paragraphText, vocabList) => {
+                if (!vocabList || vocabList.length === 0) return paragraphText;
+                const safeWords = vocabList
+                    .map(v => v.word)
+                    .filter(Boolean)
+                    .map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+                if (safeWords.length === 0) return paragraphText;
+
+                const regex = new RegExp(`\\b(${safeWords.join('|')})\\b`, 'gi');
+                const parts = paragraphText.split(regex);
+                const lowerSet = new Set(vocabList.map(v => (v.word || '').toLowerCase()));
+
+                return parts.map((part, idx) => {
+                    if (lowerSet.has(part.toLowerCase())) {
+                        return (
+                            <span
+                                key={idx}
+                                role="button"
+                                tabIndex={0}
+                                onClick={(e) => { e.stopPropagation(); lookupWord(part); }}
+                                onKeyDown={(e) => { if (e.key === 'Enter') lookupWord(part); }}
+                                className="vocab-token"
+                                title="Inspect definition"
+                            >
+                                {part}
+                            </span>
+                        );
+                    }
+                    return part;
                 });
             };
 
-            const downloadPDF = () => {
-                if (!window.html2pdf) return alert("PDF library loading, try again.");
-                setExporting(true);
+            // Auto-adjusted PDF export (zero clipping)
+            const handleExportPDF = () => {
+                if (!window.html2pdf) {
+                    showToast('PDF engine is still loading — please try again in a moment.');
+                    return;
+                }
+                setIsDownloading(true);
                 document.body.classList.add('exporting-pdf');
-                
-                window.html2pdf().set({
-                    margin: [10, 10, 15, 10], filename: 'CAT_Editorial.pdf', image: {type: 'jpeg', quality: 0.98},
-                    html2canvas: {scale: 2}, jsPDF: {unit: 'mm', format: 'a4', orientation: 'portrait'}
-                }).from(document.getElementById('content-to-export')).save().then(() => {
-                    setExporting(false);
-                    document.body.classList.remove('exporting-pdf');
-                }).catch(() => {
-                    setExporting(false);
-                    document.body.classList.remove('exporting-pdf');
-                });
+
+                setTimeout(() => {
+                    const el = document.getElementById('content-to-export');
+                    if (!el) {
+                        setIsDownloading(false);
+                        document.body.classList.remove('exporting-pdf');
+                        return;
+                    }
+                    const autoWidth = el.scrollWidth;
+                    const opt = {
+                        margin: [12, 12, 14, 12],
+                        filename: view === 'vocab'
+                            ? `CAT_Lexicon_${new Date().toISOString().split('T')[0]}.pdf`
+                            : `CAT_Editorial_${currentArticle?.date || 'Article'}.pdf`,
+                        image: { type: 'jpeg', quality: 0.98 },
+                        pagebreak: { mode: ['css', 'legacy'] },
+                        html2canvas: {
+                            scale: 2,
+                            useCORS: true,
+                            letterRendering: true,
+                            scrollX: 0,
+                            scrollY: 0,
+                            windowWidth: autoWidth,
+                            width: autoWidth
+                        },
+                        jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+                    };
+
+                    window.html2pdf().set(opt).from(el).save()
+                        .then(() => {
+                            showToast('PDF saved cleanly.');
+                        })
+                        .catch((err) => {
+                            console.error('PDF error:', err);
+                            showToast('Could not generate PDF. Try again.');
+                        })
+                        .finally(() => {
+                            setIsDownloading(false);
+                            document.body.classList.remove('exporting-pdf');
+                        });
+                }, 260);
             };
 
-            if (isLoading) {
+            const todayStr = new Date().toISOString().split('T')[0];
+
+            /* =========================================================
+               LOADING STATE (Quiet, minimal — no pulsing double rings)
+               ========================================================= */
+            if (dataSource === 'loading') {
                 return (
-                    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center">
-                        <div className="relative flex items-center justify-center w-24 h-24 mb-6">
-                            <div className="absolute w-full h-full rounded-full border-4 border-blue-100"></div>
-                            <div className="absolute w-full h-full rounded-full border-4 border-blue-600 border-t-transparent animate-spin"></div>
-                            <div className="loading-ring absolute bg-white rounded-full p-2"><Icon d={icons.Book} size={32} cls="text-blue-600"/></div>
-                        </div>
-                        <h2 className="text-2xl font-bold text-slate-800">Fetching Editorials</h2>
+                    <div className="min-h-screen bg-paper flex flex-col items-center justify-center px-6">
+                        <p className="font-serif text-2xl text-ink tracking-tight mb-2">CAT Editorial</p>
+                        <p className="font-mono text-xs text-muted uppercase tracking-widest">
+                            Loading today’s edition…
+                        </p>
                     </div>
                 );
             }
 
-            const currentArticle = articles.find(a => a.id === selectedId) || articles[0] || FALLBACK_DATA[0];
-
             return (
-                <div className="flex flex-col min-h-screen">
-                    <header className="no-print sticky top-0 bg-white border-b border-slate-200 shadow-sm px-4 py-3 flex justify-between items-center z-40">
-                        <div className="flex items-center gap-3">
-                            <button onClick={() => setIsSidebarOpen(!isSidebarOpen)} className="p-2 text-slate-500 hover:text-blue-600 bg-slate-100 rounded-md">
-                                <Icon d={isSidebarOpen ? icons.X : icons.Menu} />
-                            </button>
-                            <h1 className="text-xl md:text-2xl font-bold text-blue-900 flex items-center gap-2">
-                                <Icon d={icons.Book} cls="text-blue-600 hidden sm:block" /> CAT<span className="text-slate-800">Editorial</span>
-                            </h1>
-                        </div>
-                        <div className="flex gap-2">
-                            <button onClick={() => setView('editorial')} className={`px-3 py-2 text-sm font-medium rounded-md ${view === 'editorial' ? 'bg-blue-100 text-blue-700' : 'text-slate-600'}`}>Read</button>
-                            <button onClick={() => setView('vocab')} className={`px-3 py-2 text-sm font-medium rounded-md ${view === 'vocab' ? 'bg-indigo-100 text-indigo-700' : 'text-slate-600'}`}>Vocab</button>
+                <div className="min-h-screen bg-paper text-ink flex flex-col">
+
+                    {/* ================= TOP MASTHEAD (Quiet Chrome) ================= */}
+                    <header className="no-print sticky top-0 z-40 bg-paper/95 backdrop-blur-sm border-b border-rule">
+                        <div className="h-14 px-4 lg:px-6 flex items-center justify-between gap-3">
+                            {/* Left: Sidebar toggle + Wordmark */}
+                            <div className="flex items-center gap-3 min-w-0">
+                                <button
+                                    onClick={() => setSidebarOpen(o => !o)}
+                                    className="p-2 -ml-1 text-muted hover:text-ink rounded-md hover:bg-surface transition-colors"
+                                    aria-label="Toggle archive drawer"
+                                >
+                                    {sidebarOpen ? <CloseIcon size={18} /> : <MenuIcon size={18} />}
+                                </button>
+                                <div className="flex items-baseline gap-2.5 truncate">
+                                    <span className="font-serif text-xl font-semibold tracking-tight text-ink">
+                                        CAT Editorial
+                                    </span>
+                                    <span className="hidden sm:inline font-mono text-[11px] uppercase tracking-widest text-subtle">
+                                        Reading Desk
+                                    </span>
+                                </div>
+                            </div>
+
+                            {/* Center: Quiet Segmented Navigation */}
+                            <nav className="flex items-center bg-surface p-0.5 rounded-lg border border-rule/80">
+                                <button
+                                    onClick={() => setView('editorial')}
+                                    className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors ${
+                                        view === 'editorial'
+                                            ? 'bg-paper text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                                            : 'text-muted hover:text-ink'
+                                    }`}
+                                >
+                                    Editorial
+                                </button>
+                                <button
+                                    onClick={() => setView('vocab')}
+                                    className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors flex items-center gap-1.5 ${
+                                        view === 'vocab'
+                                            ? 'bg-paper text-ink shadow-[0_1px_2px_rgba(0,0,0,0.06)]'
+                                            : 'text-muted hover:text-ink'
+                                    }`}
+                                >
+                                    Lexicon
+                                    <span className="font-mono text-[10px] text-subtle">
+                                        {articles.reduce((n, a) => n + (a.vocab?.length || 0), 0)}
+                                    </span>
+                                </button>
+                            </nav>
+
+                            {/* Right: Dictionary Trigger + Reload Data */}
+                            <div className="flex items-center gap-1.5">
+                                <button
+                                    onClick={() => { setDictModalOpen(true); setDictResult(null); setSearchQuery(''); }}
+                                    className="flex items-center gap-2 px-3 py-1.5 text-xs text-muted hover:text-ink bg-surface/70 hover:bg-surface border border-rule rounded-md transition-colors"
+                                    title="Look up any English word"
+                                >
+                                    <SearchIcon size={14} />
+                                    <span className="hidden md:inline">Look up word</span>
+                                </button>
+
+                                <button
+                                    onClick={loadEditorials}
+                                    className="p-2 text-muted hover:text-ink rounded-md hover:bg-surface transition-colors"
+                                    title="Re-sync data.json"
+                                    aria-label="Re-sync archive"
+                                >
+                                    <RefreshIcon size={15} />
+                                </button>
+                            </div>
                         </div>
                     </header>
 
-                    <div className="flex flex-1">
-                        <aside className={`no-print fixed top-[61px] left-0 w-72 h-[calc(100vh-61px)] bg-white border-r border-slate-200 overflow-y-auto p-4 transition-transform duration-300 z-30 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
-                            <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-5 flex items-center gap-2">
-                                <Icon d={icons.Calendar} size={14}/> History
-                            </h2>
-                            <div className="space-y-2">
-                                {articles.map(a => (
-                                    <button 
-                                        key={a.id} 
-                                        onClick={() => { setSelectedId(a.id); if(window.innerWidth<768) setIsSidebarOpen(false); setView('editorial'); }}
-                                        className={`w-full text-left px-3 py-2.5 rounded-lg text-sm block border ${selectedId === a.id ? 'bg-blue-50 border-blue-200 text-blue-800 font-medium' : 'border-transparent text-slate-600 hover:bg-slate-50'}`}
-                                    >
-                                        <div className="text-xs opacity-70 mb-1">{a.date || "Unknown Date"}</div>
-                                        <div className="line-clamp-2 leading-snug">{a.title}</div>
-                                    </button>
-                                ))}
+                    {/* Quiet fallback notice if data.json is empty or missing */}
+                    {dataSource === 'sample' && !dismissBanner && (
+                        <div className="no-print bg-surface border-b border-rule px-4 lg:px-6 py-2 flex items-center justify-between gap-4 text-xs text-muted">
+                            <div className="flex items-center gap-2.5 flex-wrap">
+                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>
+                                <span>{statusMessage}</span>
+                                <a
+                                    href="./data.json"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="underline underline-offset-2 text-ink hover:text-accent inline-flex items-center gap-0.5"
+                                >
+                                    Inspect data.json <ArrowUpRightIcon size={12} />
+                                </a>
+                            </div>
+                            <button
+                                onClick={() => setDismissBanner(true)}
+                                className="p-1 text-subtle hover:text-ink shrink-0"
+                                aria-label="Dismiss notice"
+                            >
+                                <CloseIcon size={14} />
+                            </button>
+                        </div>
+                    )}
+
+                    {/* ================= MAIN WORKSPACE ================= */}
+                    <div className="flex flex-1 relative">
+
+                        {/* Archive Rail (Sidebar) */}
+                        <aside className={`
+                            no-print fixed lg:sticky top-14 left-0 z-30
+                            h-[calc(100vh-3.5rem)] w-72 shrink-0
+                            bg-paper border-r border-rule overflow-y-auto
+                            transition-transform duration-200 ease-out
+                            ${sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:hidden'}
+                        `}>
+                            <div className="px-4 py-5">
+                                <div className="flex items-center justify-between mb-5 pb-2 border-b border-rule">
+                                    <span className="font-mono text-[11px] uppercase tracking-widest text-muted">
+                                        Archive · {articles.length} {articles.length === 1 ? 'issue' : 'issues'}
+                                    </span>
+                                    <span className="font-mono text-[10px] uppercase tracking-wider text-subtle">
+                                        {dataSource === 'live' ? 'Synced' : 'Sample'}
+                                    </span>
+                                </div>
+
+                                <div className="space-y-6">
+                                    {sortedDates.map(dateStr => {
+                                        const isToday = dateStr === todayStr;
+                                        return (
+                                            <div key={dateStr}>
+                                                <div className="flex items-center justify-between mb-2 px-2">
+                                                    <span className="font-mono text-[11px] uppercase tracking-wider text-muted">
+                                                        {isToday ? 'Today' : formatEditorialDate(dateStr, { day: 'numeric', month: 'short' })}
+                                                    </span>
+                                                    <span className="font-mono text-[10px] text-subtle">
+                                                        {formatEditorialDate(dateStr, { weekday: 'short' })}
+                                                    </span>
+                                                </div>
+
+                                                <div className="space-y-0.5">
+                                                    {groupedArticles[dateStr].map(art => {
+                                                        const active = view === 'editorial' && selectedId === art.id;
+                                                        return (
+                                                            <button
+                                                                key={art.id}
+                                                                onClick={() => {
+                                                                    setSelectedId(art.id);
+                                                                    setView('editorial');
+                                                                    if (window.innerWidth < 1024) setSidebarOpen(false);
+                                                                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                                                                }}
+                                                                className={`w-full text-left px-3 py-2.5 rounded-md transition-colors relative ${
+                                                                    active
+                                                                        ? 'bg-surface text-ink font-medium'
+                                                                        : 'text-muted hover:text-ink hover:bg-surface/60'
+                                                                }`}
+                                                            >
+                                                                {active && (
+                                                                    <span className="absolute left-0 top-2.5 bottom-2.5 w-0.5 bg-accent rounded-full"></span>
+                                                                )}
+                                                                <span className="block text-[13px] leading-snug line-clamp-2">
+                                                                    {art.title}
+                                                                </span>
+                                                                <span className="block font-mono text-[10px] text-subtle mt-1">
+                                                                    {art.readTime} · {art.vocab?.length || 0} words
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </aside>
 
-                        {isSidebarOpen && <div className="md:hidden fixed inset-0 top-[61px] bg-slate-900/20 z-20 backdrop-blur-sm no-print" onClick={() => setIsSidebarOpen(false)}/>}
+                        {/* Mobile backdrop */}
+                        {sidebarOpen && (
+                            <div
+                                className="lg:hidden no-print fixed inset-0 top-14 bg-ink/20 backdrop-blur-[1px] z-20"
+                                onClick={() => setSidebarOpen(false)}
+                            />
+                        )}
 
-                        <main id="content-to-export" className={`flex-1 w-full bg-white p-4 md:p-8 transition-all duration-300 ${isSidebarOpen ? 'md:ml-72' : 'ml-0'}`}>
-                            
-                            {}
+                        {/* ================= CONTENT CANVAS ================= */}
+                        <main
+                            id="content-to-export"
+                            className="flex-1 min-w-0 px-5 sm:px-8 lg:px-14 py-8 lg:py-12"
+                        >
+                            {/* VIEW 1: EDITORIAL READER */}
                             {view === 'editorial' && currentArticle && (
-                                <div className="max-w-4xl mx-auto">
-                                    <div className="no-print bg-amber-50 border border-amber-200 rounded-lg p-3 mb-6 flex items-start gap-3 text-amber-800 text-sm">
-                                        <Icon d={icons.Vol} size={20} cls="shrink-0 mt-0.5 text-amber-600"/>
-                                        <p><strong>Pro Tip:</strong> Select/double-click any word to view its meaning.</p>
+                                <article key={currentArticle.id} className="max-w-[680px] mx-auto animate-entry">
+
+                                    {/* Dateline & Actions Bar */}
+                                    <div className="flex flex-wrap items-center justify-between gap-3 pb-4 mb-6 border-b border-rule">
+                                        <div className="flex items-center gap-2.5 font-mono text-[11px] uppercase tracking-wider text-muted">
+                                            <span className="text-accent font-medium">{currentArticle.theme}</span>
+                                            <span className="text-rule">/</span>
+                                            <span>{formatEditorialDate(currentArticle.date)}</span>
+                                            <span className="text-rule">/</span>
+                                            <span>{wordCount} words · {currentArticle.readTime}</span>
+                                        </div>
+
+                                        <div className="no-print flex items-center gap-2">
+                                            {/* Quiet CAT Reading Timer */}
+                                            <div className="flex items-center gap-1 bg-surface border border-rule rounded-md px-2 py-1 font-mono text-[11px] text-ink">
+                                                <span className="tabular-nums min-w-[38px] text-center">
+                                                    {formatTimer(timerSec)}
+                                                </span>
+                                                <button
+                                                    onClick={() => setTimerRunning(r => !r)}
+                                                    className="p-1 text-muted hover:text-ink transition-colors"
+                                                    title={timerRunning ? 'Pause timer' : 'Start CAT reading timer'}
+                                                    aria-label="Toggle reading timer"
+                                                >
+                                                    {timerRunning ? <PauseIcon size={12} /> : <PlayIcon size={12} />}
+                                                </button>
+                                                {timerSec > 0 && (
+                                                    <button
+                                                        onClick={() => { setTimerRunning(false); setTimerSec(0); }}
+                                                        className="p-1 text-subtle hover:text-ink transition-colors"
+                                                        title="Reset timer"
+                                                        aria-label="Reset reading timer"
+                                                    >
+                                                        <ResetIcon size={12} />
+                                                    </button>
+                                                )}
+                                                {readingWpm && (
+                                                    <span className="pl-1 border-l border-rule text-muted">
+                                                        {readingWpm} wpm
+                                                    </span>
+                                                )}
+                                            </div>
+
+                                            {/* Export PDF */}
+                                            <button
+                                                onClick={handleExportPDF}
+                                                disabled={isDownloading}
+                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-ink text-paper hover:bg-ink/90 rounded-md transition-colors disabled:opacity-50"
+                                            >
+                                                <DownloadIcon size={13} />
+                                                <span>{isDownloading ? 'Exporting…' : 'Export PDF'}</span>
+                                            </button>
+                                        </div>
                                     </div>
 
-                                    <div className="flex justify-between items-center mb-4 no-print">
-                                        <span className="px-3 py-1 bg-slate-100 text-slate-600 text-xs font-bold uppercase rounded-full">{currentArticle.theme || "Editorial"}</span>
-                                        <button onClick={downloadPDF} disabled={exporting} className="flex items-center gap-1 bg-blue-600 text-white px-4 py-1.5 rounded-full text-sm font-medium disabled:opacity-70">
-                                            <Icon d={exporting ? icons.Loader : icons.Download} size={16} cls={exporting ? "animate-spin" : ""}/> {exporting ? 'Saving...' : 'Save PDF'}
-                                        </button>
-                                    </div>
-                                    
-                                    <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 leading-tight mb-6">{currentArticle.title}</h1>
-                                    
-                                    <div className="grid md:grid-cols-2 gap-6 mb-8">
-                                        <div className="bg-indigo-50/50 p-5 rounded-xl border border-indigo-100">
-                                            <h3 className="font-bold text-indigo-900 mb-2 flex items-center gap-2"><Icon d={icons.Brain} size={18}/> Central Idea</h3>
-                                            <p className="text-sm text-indigo-800/90">{currentArticle.centralIdea || "Not available."}</p>
+                                    {/* Headline */}
+                                    <h1 className="font-serif text-3xl sm:text-4xl lg:text-[2.65rem] font-medium text-ink leading-[1.16] tracking-[-0.015em] mb-8">
+                                        {currentArticle.title}
+                                    </h1>
+
+                                    {/* Analytical Dossier (Flat, calm, paper-tinted — zero rainbow cards) */}
+                                    <section className="bg-surface/75 border-y border-rule py-6 px-5 sm:px-6 mb-10">
+                                        <div className="grid sm:grid-cols-12 gap-6 pdf-block">
+                                            <div className="sm:col-span-8">
+                                                <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted mb-2">
+                                                    Central Thesis
+                                                </h2>
+                                                <p className="text-[15px] text-ink leading-relaxed">
+                                                    {currentArticle.centralIdea}
+                                                </p>
+                                            </div>
+                                            <div className="sm:col-span-4 sm:border-l sm:border-rule sm:pl-6">
+                                                <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted mb-2">
+                                                    Author’s Tone
+                                                </h2>
+                                                <p className="font-serif italic text-[16px] text-ink leading-snug">
+                                                    {currentArticle.tone}
+                                                </p>
+                                            </div>
                                         </div>
-                                        <div className="bg-emerald-50/50 p-5 rounded-xl border border-emerald-100">
-                                            <h3 className="font-bold text-emerald-900 mb-2 flex items-center gap-2"><Icon d={icons.File} size={18}/> Tone</h3>
-                                            <p className="text-sm text-emerald-800/90">{currentArticle.tone || "Not available."}</p>
-                                        </div>
+
+                                        {currentArticle.skimming && currentArticle.skimming.length > 0 && (
+                                            <div className="mt-6 pt-5 border-t border-rule">
+                                                <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-muted mb-3">
+                                                    Structural Outline
+                                                </h2>
+                                                <ol className="space-y-2">
+                                                    {currentArticle.skimming.map((point, idx) => (
+                                                        <li key={idx} className="flex items-baseline gap-3 text-[14px] text-ink/90 leading-relaxed">
+                                                            <span className="font-mono text-[11px] text-subtle shrink-0">
+                                                                0{idx + 1}
+                                                            </span>
+                                                            <span>{point}</span>
+                                                        </li>
+                                                    ))}
+                                                </ol>
+                                            </div>
+                                        )}
+                                    </section>
+
+                                    {/* Subtle interaction hint (quiet, integrated) */}
+                                    <p className="no-print font-mono text-[11px] text-subtle mb-5">
+                                        Click any underlined term or double-click any word in the passage to inspect its meaning.
+                                    </p>
+
+                                    {/* Editorial Essay Body */}
+                                    <div
+                                        className="editorial-body mb-12 selection:bg-accent-soft selection:text-ink"
+                                        onMouseUp={handleTextSelection}
+                                        onTouchEnd={handleTextSelection}
+                                    >
+                                        {splitIntoParagraphs(currentArticle.content).map((para, idx) => (
+                                            <p key={idx}>
+                                                {renderParagraph(para, currentArticle.vocab)}
+                                            </p>
+                                        ))}
                                     </div>
 
-                                    {currentArticle.skimming && currentArticle.skimming.length > 0 && (
-                                        <div className="mb-10 bg-white rounded-xl border border-slate-200 p-6">
-                                            <h3 className="text-lg font-bold border-b border-slate-100 pb-2 mb-4 flex items-center gap-2"><Icon d={icons.Search} size={20} cls="text-blue-500"/> Skimming Points</h3>
-                                            <ul className="list-disc pl-5 space-y-2 text-slate-700">
-                                                {currentArticle.skimming.map((point, idx) => <li key={idx}>{point}</li>)}
-                                            </ul>
-                                        </div>
+                                    {/* Grammar Note (Clean left rule — no purple card or emoji) */}
+                                    {currentArticle.grammar && (
+                                        <section className="border-l-2 border-accent pl-5 py-1 mb-12">
+                                            <h2 className="font-mono text-[10px] uppercase tracking-[0.14em] text-accent mb-1.5">
+                                                Syntax & Grammar Note
+                                            </h2>
+                                            <p className="text-[14.5px] text-ink/90 leading-relaxed">
+                                                {currentArticle.grammar}
+                                            </p>
+                                        </section>
                                     )}
 
-                                    <div className="prose prose-lg text-slate-800 leading-loose mb-12 text-justify font-serif tracking-wide" onMouseUp={handleWordSelection} onTouchEnd={handleWordSelection}>
-                                        <p>{renderHighlightedText(currentArticle.content, currentArticle.vocab)}</p>
-                                    </div>
-
+                                    {/* Key Vocabulary Table */}
                                     {currentArticle.vocab && currentArticle.vocab.length > 0 && (
-                                        <div className="mb-10">
-                                            <h3 className="text-xl font-bold mb-4 flex items-center gap-2"><Icon d={icons.Lang} size={22} cls="text-indigo-500"/> Vocabulary</h3>
-                                            <div className="overflow-x-auto rounded-xl border border-slate-200">
+                                        <section className="mb-12">
+                                            <div className="flex items-baseline justify-between border-b border-ink pb-2 mb-4">
+                                                <h2 className="font-serif text-xl font-medium text-ink">
+                                                    Key Vocabulary
+                                                </h2>
+                                                <span className="font-mono text-[11px] text-muted">
+                                                    English · ગુજરાતી
+                                                </span>
+                                            </div>
+
+                                            <div className="overflow-x-auto">
                                                 <table className="w-full text-left border-collapse">
-                                                    <thead><tr className="bg-slate-50 text-slate-600 text-xs uppercase"><th className="p-4">Word</th><th className="p-4">English</th><th className="p-4">Gujarati</th></tr></thead>
-                                                    <tbody className="divide-y divide-slate-100 text-sm">
+                                                    <thead>
+                                                        <tr className="border-b border-rule font-mono text-[10px] uppercase tracking-widest text-muted">
+                                                            <th className="py-2.5 pr-4 font-medium w-[24%]">Word</th>
+                                                            <th className="py-2.5 pr-4 font-medium w-[44%]">Definition & Relations</th>
+                                                            <th className="py-2.5 font-medium w-[32%]">Gujarati</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody className="divide-y divide-rule text-sm">
                                                         {currentArticle.vocab.map((v, i) => (
-                                                            <tr key={i} className="hover:bg-slate-50">
-                                                                <td className="p-4 font-bold">{v.word}</td>
-                                                                <td className="p-4">{v.english}</td>
-                                                                <td className="p-4 text-indigo-700 font-medium">{v.gujarati}</td>
+                                                            <tr key={i} className="align-top group hover:bg-surface/50 transition-colors">
+                                                                <td className="py-3.5 pr-4">
+                                                                    <button
+                                                                        onClick={() => lookupWord(v.word)}
+                                                                        className="font-serif text-[16px] font-medium text-ink group-hover:text-accent transition-colors text-left"
+                                                                    >
+                                                                        {v.word}
+                                                                    </button>
+                                                                    {v.pos && (
+                                                                        <span className="block font-mono text-[10px] text-subtle mt-0.5 uppercase">
+                                                                            {v.pos}
+                                                                        </span>
+                                                                    )}
+                                                                </td>
+                                                                <td className="py-3.5 pr-4 text-ink/90 leading-relaxed">
+                                                                    <div>{v.english}</div>
+                                                                    {(v.synonyms || v.antonyms) && (
+                                                                        <div className="mt-1.5 space-y-0.5 text-xs text-muted">
+                                                                            {v.synonyms && <div><span className="font-mono text-[10px] uppercase text-subtle mr-1.5">Syn</span>{v.synonyms}</div>}
+                                                                            {v.antonyms && <div><span className="font-mono text-[10px] uppercase text-subtle mr-1.5">Ant</span>{v.antonyms}</div>}
+                                                                        </div>
+                                                                    )}
+                                                                </td>
+                                                                <td className="py-3.5 text-ink font-medium leading-relaxed">
+                                                                    {v.gujarati}
+                                                                </td>
                                                             </tr>
                                                         ))}
                                                     </tbody>
                                                 </table>
                                             </div>
-                                        </div>
+                                        </section>
                                     )}
-                                </div>
+
+                                    {/* Idioms & Expressions */}
+                                    {currentArticle.idioms && currentArticle.idioms.length > 0 && (
+                                        <section className="mb-8">
+                                            <div className="flex items-baseline justify-between border-b border-ink pb-2 mb-4">
+                                                <h2 className="font-serif text-xl font-medium text-ink">
+                                                    Idioms & Expressions
+                                                </h2>
+                                                <span className="font-mono text-[11px] text-muted">
+                                                    {currentArticle.idioms.length} {currentArticle.idioms.length === 1 ? 'phrase' : 'phrases'}
+                                                </span>
+                                            </div>
+                                            <div className="divide-y divide-rule">
+                                                {currentArticle.idioms.map((item, i) => (
+                                                    <div key={i} className="py-3.5 flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
+                                                        <div className="max-w-md">
+                                                            <div className="font-serif text-[17px] font-medium text-ink mb-0.5">
+                                                                “{item.idiom}”
+                                                            </div>
+                                                            <p className="text-sm text-muted leading-relaxed">
+                                                                {item.meaning}
+                                                            </p>
+                                                        </div>
+                                                        {item.gujarati && (
+                                                            <div className="text-sm text-ink sm:text-right shrink-0">
+                                                                {item.gujarati}
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </section>
+                                    )}
+                                </article>
                             )}
 
+                            {/* VIEW 2: CUMULATIVE LEXICON (VOCAB BANK) */}
                             {view === 'vocab' && (
-                                <div className="max-w-5xl mx-auto">
-                                    <h2 className="text-3xl font-extrabold text-slate-900 mb-6">Vocab Bank</h2>
-                                    <div className="overflow-x-auto rounded-xl border border-slate-200 shadow-sm">
-                                        <table className="w-full text-left border-collapse">
-                                            <thead><tr className="bg-slate-50 text-slate-600 text-xs uppercase"><th className="p-4">Date</th><th className="p-4">Word</th><th className="p-4">English</th><th className="p-4">Gujarati</th></tr></thead>
-                                            <tbody className="divide-y divide-slate-100 text-sm">
-                                                {articles.flatMap(a => (a.vocab || []).map(v => ({...v, date: a.date}))).map((v, i) => (
-                                                    <tr key={i} className="hover:bg-slate-50">
-                                                        <td className="p-4 text-xs text-slate-400 whitespace-nowrap">{v.date}</td>
-                                                        <td className="p-4 font-bold">{v.word}</td>
-                                                        <td className="p-4">{v.english}</td>
-                                                        <td className="p-4 text-indigo-700 font-medium">{v.gujarati}</td>
-                                                    </tr>
-                                                ))}
-                                            </tbody>
-                                        </table>
+                                <section className="max-w-4xl mx-auto animate-entry">
+                                    <div className="flex flex-wrap items-end justify-between gap-4 pb-5 mb-6 border-b border-ink">
+                                        <div>
+                                            <p className="font-mono text-[11px] uppercase tracking-widest text-muted mb-1">
+                                                30-Day Index
+                                            </p>
+                                            <h1 className="font-serif text-3xl sm:text-4xl font-medium text-ink tracking-tight">
+                                                Cumulative Lexicon
+                                            </h1>
+                                        </div>
+
+                                        <div className="no-print flex items-center gap-2.5 flex-wrap">
+                                            <div className="flex items-center gap-2 bg-surface border border-rule rounded-md px-3 py-1.5">
+                                                <SearchIcon size={14} className="text-subtle" />
+                                                <input
+                                                    type="text"
+                                                    value={vocabFilter}
+                                                    onChange={(e) => setVocabFilter(e.target.value)}
+                                                    placeholder="Filter lexicon…"
+                                                    className="bg-transparent text-xs text-ink placeholder:text-subtle outline-none w-36 sm:w-44"
+                                                />
+                                                {vocabFilter && (
+                                                    <button onClick={() => setVocabFilter('')} className="text-subtle hover:text-ink">
+                                                        <CloseIcon size={12} />
+                                                    </button>
+                                                )}
+                                            </div>
+
+                                            <button
+                                                onClick={handleExportPDF}
+                                                disabled={isDownloading}
+                                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-medium bg-ink text-paper hover:bg-ink/90 rounded-md transition-colors disabled:opacity-50"
+                                            >
+                                                <DownloadIcon size={13} />
+                                                <span>{isDownloading ? 'Exporting…' : 'Export List'}</span>
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
+
+                                    {allVocabEntries.length === 0 ? (
+                                        <p className="py-16 text-center text-sm text-muted">
+                                            No matching vocabulary entries found.
+                                        </p>
+                                    ) : (
+                                        <div className="overflow-x-auto">
+                                            <table className="w-full text-left border-collapse">
+                                                <thead>
+                                                    <tr className="border-b border-rule font-mono text-[10px] uppercase tracking-widest text-muted">
+                                                        <th className="py-2.5 pr-4 font-medium w-[12%]">Date</th>
+                                                        <th className="py-2.5 pr-4 font-medium w-[20%]">Word</th>
+                                                        <th className="py-2.5 pr-4 font-medium w-[34%]">English</th>
+                                                        <th className="py-2.5 pr-4 font-medium w-[18%]">Gujarati</th>
+                                                        <th className="py-2.5 font-medium w-[16%]">Syn / Ant</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody className="divide-y divide-rule text-sm">
+                                                    {allVocabEntries.map((v, i) => (
+                                                        <tr key={i} className="align-top hover:bg-surface/50 transition-colors">
+                                                            <td className="py-3.5 pr-4 font-mono text-[11px] text-subtle whitespace-nowrap">
+                                                                {formatEditorialDate(v.date, { day: 'numeric', month: 'short' })}
+                                                            </td>
+                                                            <td className="py-3.5 pr-4">
+                                                                <button
+                                                                    onClick={() => lookupWord(v.word)}
+                                                                    className="font-serif text-[16px] font-medium text-ink hover:text-accent text-left"
+                                                                >
+                                                                    {v.word}
+                                                                </button>
+                                                                {v.pos && (
+                                                                    <span className="block font-mono text-[10px] uppercase text-subtle">
+                                                                        {v.pos}
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td className="py-3.5 pr-4 text-ink/90 leading-relaxed">
+                                                                {v.english}
+                                                            </td>
+                                                            <td className="py-3.5 pr-4 text-ink font-medium">
+                                                                {v.gujarati}
+                                                            </td>
+                                                            <td className="py-3.5 text-xs text-muted space-y-1">
+                                                                {v.synonyms && <div><span className="font-mono text-[10px] text-subtle mr-1">S</span>{v.synonyms}</div>}
+                                                                {v.antonyms && <div><span className="font-mono text-[10px] text-subtle mr-1">A</span>{v.antonyms}</div>}
+                                                            </td>
+                                                        </tr>
+                                                    ))}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    )}
+                                </section>
                             )}
                         </main>
                     </div>
 
-                    {showDictModal && (
-                        <div className="no-print fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-                            <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
-                                <div className="p-4 border-b border-slate-100 flex gap-3">
-                                    <input type="text" className="flex-1 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 outline-none" value={searchQuery} onChange={(e)=>setSearchQuery(e.target.value)} onKeyDown={(e)=>e.key==='Enter'&&handleSearch()}/>
-                                    <button onClick={()=>handleSearch()} className="bg-blue-600 text-white px-4 py-2 rounded-lg">Find</button>
-                                    <button onClick={()=>setShowDictModal(false)} className="p-2 text-slate-400 hover:text-slate-700"><Icon d={icons.X} size={20}/></button>
+                    {/* ================= DICTIONARY MODAL (Quiet Reference Sheet) ================= */}
+                    {dictModalOpen && (
+                        <div
+                            className="no-print fixed inset-0 z-50 bg-ink/35 backdrop-blur-[2px] flex items-center justify-center p-4"
+                            onClick={() => setDictModalOpen(false)}
+                        >
+                            <div
+                                className="bg-paper border border-rule rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.14)] w-full max-w-lg max-h-[85vh] flex flex-col overflow-hidden animate-entry"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                {/* Search Header */}
+                                <div className="px-4 py-3.5 border-b border-rule flex items-center gap-2.5 bg-paper">
+                                    <SearchIcon size={16} className="text-subtle shrink-0" />
+                                    <input
+                                        type="text"
+                                        placeholder="Enter an English word…"
+                                        className="flex-1 bg-transparent text-sm text-ink placeholder:text-subtle outline-none"
+                                        value={searchQuery}
+                                        onChange={(e) => setSearchQuery(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && lookupWord()}
+                                        autoFocus
+                                    />
+                                    <button
+                                        onClick={() => lookupWord()}
+                                        className="px-3 py-1.5 text-xs font-medium bg-ink text-paper rounded-md hover:bg-ink/90 transition-colors"
+                                    >
+                                        Look up
+                                    </button>
+                                    <button
+                                        onClick={() => setDictModalOpen(false)}
+                                        className="p-1.5 text-muted hover:text-ink rounded-md hover:bg-surface"
+                                        aria-label="Close dictionary"
+                                    >
+                                        <CloseIcon size={16} />
+                                    </button>
                                 </div>
-                                <div className="p-6 overflow-y-auto flex-1 bg-slate-50/50">
-                                    {isSearching ? <div className="text-center text-slate-400 py-10"><Icon d={icons.Loader} cls="animate-spin mx-auto mb-2" size={32}/>Searching...</div>
-                                    : dictResult ? (
-                                        dictResult.error ? <div className="text-center text-rose-600 bg-rose-50 p-4 rounded-xl">{dictResult.error}</div> : (
+
+                                {/* Dictionary Body */}
+                                <div className="p-6 overflow-y-auto flex-1">
+                                    {isSearchingDict ? (
+                                        <p className="py-12 text-center font-mono text-xs uppercase tracking-widest text-muted">
+                                            Consulting lexicon…
+                                        </p>
+                                    ) : dictResult ? (
+                                        dictResult.error ? (
+                                            <div className="py-8 text-center">
+                                                <p className="text-sm text-accent font-medium">{dictResult.error}</p>
+                                            </div>
+                                        ) : (
                                             <div>
-                                                <h2 className="text-3xl font-extrabold capitalize mb-4">{dictResult.word}</h2>
-                                                {(dictResult.meanings || []).map((m, idx) => (
-                                                    <div key={idx} className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm mb-4">
-                                                        <span className="text-xs font-bold uppercase text-indigo-600 bg-indigo-50 px-2 py-1 rounded">{m.partOfSpeech}</span>
-                                                        <ul className="list-disc pl-5 mt-4 space-y-2 text-slate-700">
-                                                            {m.definitions.map((d, i) => (
-                                                                <li key={i}>{d.definition} {d.gujarati && <div className="text-indigo-700 mt-1 text-sm">Gujarati: {d.gujarati}</div>}</li>
-                                                            ))}
-                                                        </ul>
+                                                <div className="flex items-baseline justify-between gap-3 pb-4 mb-5 border-b border-rule">
+                                                    <div>
+                                                        <h2 className="font-serif text-3xl font-medium text-ink capitalize">
+                                                            {dictResult.word}
+                                                        </h2>
+                                                        {dictResult.phonetic && (
+                                                            <span className="font-mono text-xs text-muted">
+                                                                {dictResult.phonetic}
+                                                            </span>
+                                                        )}
                                                     </div>
-                                                ))}
+                                                    {dictResult.source && (
+                                                        <span className="font-mono text-[10px] uppercase tracking-wider text-subtle">
+                                                            {dictResult.source}
+                                                        </span>
+                                                    )}
+                                                </div>
+
+                                                <div className="space-y-6">
+                                                    {(dictResult.meanings || []).map((m, idx) => (
+                                                        <div key={idx}>
+                                                            <div className="font-mono text-[10px] uppercase tracking-widest text-accent mb-2">
+                                                                {m.partOfSpeech}
+                                                            </div>
+                                                            <ol className="space-y-3 text-sm text-ink/90 leading-relaxed">
+                                                                {(m.definitions || []).map((d, i) => (
+                                                                    <li key={i} className="pl-0">
+                                                                        <p>{d.definition}</p>
+                                                                        {d.gujarati && (
+                                                                            <p className="mt-1.5 text-ink font-medium bg-surface px-3 py-1.5 rounded border-l-2 border-accent">
+                                                                                <span className="font-mono text-[10px] uppercase text-muted mr-2">ગુજરાતી</span>
+                                                                                {d.gujarati}
+                                                                            </p>
+                                                                        )}
+                                                                    </li>
+                                                                ))}
+                                                            </ol>
+
+                                                            {(m.synonyms?.length > 0 || m.antonyms?.length > 0) && (
+                                                                <div className="mt-3 pt-3 border-t border-rule/80 space-y-1 text-xs text-muted">
+                                                                    {m.synonyms?.length > 0 && (
+                                                                        <div>
+                                                                            <span className="font-mono text-[10px] uppercase text-subtle mr-2">Synonyms</span>
+                                                                            {m.synonyms.join(', ')}
+                                                                        </div>
+                                                                    )}
+                                                                    {m.antonyms?.length > 0 && (
+                                                                        <div>
+                                                                            <span className="font-mono text-[10px] uppercase text-subtle mr-2">Antonyms</span>
+                                                                            {m.antonyms.join(', ')}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
+                                                            )}
+                                                        </div>
+                                                    ))}
+                                                </div>
                                             </div>
                                         )
-                                    ) : <div className="text-center text-slate-400 py-10">Type a word to find its meaning.</div>}
+                                    ) : (
+                                        <p className="py-12 text-center text-sm text-muted max-w-xs mx-auto leading-relaxed">
+                                            Type a word above, or click any underlined vocabulary word in an editorial.
+                                        </p>
+                                    )}
                                 </div>
                             </div>
+                        </div>
+                    )}
+
+                    {/* Quiet Toast Message (Replaces alert()) */}
+                    {toast && (
+                        <div className="no-print fixed bottom-5 right-5 z-50 bg-ink text-paper text-xs px-4 py-2.5 rounded-md shadow-lg animate-entry">
+                            {toast}
                         </div>
                     )}
                 </div>
