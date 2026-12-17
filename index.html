@@ -160,7 +160,7 @@
     <div id="root"></div>
 
     <script type="text/babel">
-        const { useState, useEffect, useMemo, useRef } = React;
+        const { useState, useEffect, useMemo } = React;
 
         /* =========================================================
            MINIMAL 1.5px STROKE ICONS (Quiet Chrome — Zero Emojis)
@@ -190,10 +190,9 @@
         const PlayIcon = (p) => <Icon {...p}><polygon points="6 4 20 12 6 20 6 4"/></Icon>;
         const PauseIcon = (p) => <Icon {...p}><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></Icon>;
         const ResetIcon = (p) => <Icon {...p}><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></Icon>;
-        const ArrowUpRightIcon = (p) => <Icon {...p}><path d="M7 17 17 7"/><path d="M7 7h10v10"/></Icon>;
 
         /* =========================================================
-           FALLBACK SAMPLE ARCHIVE (Used only if data.json is empty)
+           FALLBACK SAMPLE ARCHIVE (Used silently if data.json is empty)
            ========================================================= */
         const SAMPLE_ARTICLES = [
             {
@@ -307,8 +306,6 @@
             const [articles, setArticles] = useState([]);
             const [selectedId, setSelectedId] = useState(null);
             const [dataSource, setDataSource] = useState('loading'); // 'loading' | 'live' | 'sample'
-            const [statusMessage, setStatusMessage] = useState('');
-            const [dismissBanner, setDismissBanner] = useState(false);
 
             // Layout & Navigation
             const [view, setView] = useState('editorial'); // 'editorial' | 'vocab'
@@ -327,7 +324,7 @@
             const [timerSec, setTimerSec] = useState(0);
             const [timerRunning, setTimerRunning] = useState(false);
 
-            // PDF state + subtle toast notification (no alert())
+            // PDF state + subtle toast notification
             const [isDownloading, setIsDownloading] = useState(false);
             const [toast, setToast] = useState(null);
 
@@ -336,10 +333,9 @@
                 setTimeout(() => setToast(null), 3200);
             };
 
-            // Load live data.json with clean fallback
+            // Load live data.json with silent fallback
             const loadEditorials = async () => {
                 setDataSource('loading');
-                setDismissBanner(false);
                 try {
                     const res = await fetch('./data.json?t=' + Date.now(), { cache: 'no-store' });
                     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -371,13 +367,10 @@
                     setArticles(normalized);
                     setSelectedId(normalized[0].id);
                     setDataSource('live');
-                    setStatusMessage('');
                 } catch (err) {
-                    console.info('Falling back to sample CAT archive:', err.message);
                     setArticles(SAMPLE_ARTICLES);
                     setSelectedId(SAMPLE_ARTICLES[0].id);
                     setDataSource('sample');
-                    setStatusMessage(`Live data.json unavailable (${err.message}). Showing sample CAT archive.`);
                 }
             };
 
@@ -431,7 +424,7 @@
             );
 
             const wordCount = useMemo(() => {
-                if (!currentArticle?.content) return 0;
+                if (!currentArticle || !currentArticle.content) return 0;
                 return currentArticle.content.trim().split(/\s+/).filter(Boolean).length;
             }, [currentArticle]);
 
@@ -459,7 +452,7 @@
 
             // Dictionary lookup (local CAT vocab first, then Free Dictionary API)
             const lookupWord = async (rawWord) => {
-                const word = (rawWord ?? searchQuery).trim();
+                const word = (rawWord !== undefined ? rawWord : searchQuery).trim();
                 if (!word) return;
 
                 setSearchQuery(word);
@@ -490,9 +483,10 @@
                     if (!res.ok) throw new Error('Not found');
                     const data = await res.json();
                     const entry = data[0];
+                    const phoneticObj = Array.isArray(entry.phonetics) ? entry.phonetics.find(p => p.text) : null;
                     setDictResult({
                         word: entry.word,
-                        phonetic: entry.phonetic || entry.phonetics?.find(p => p.text)?.text || '',
+                        phonetic: entry.phonetic || (phoneticObj ? phoneticObj.text : ''),
                         source: 'Dictionary',
                         meanings: (entry.meanings || []).map(m => ({
                             partOfSpeech: m.partOfSpeech,
@@ -501,7 +495,7 @@
                             antonyms: (m.antonyms || []).slice(0, 4)
                         }))
                     });
-                } catch {
+                } catch (err) {
                     setDictResult({
                         word,
                         error: `No entry found for “${word}”. Try the base form of the word.`
@@ -577,7 +571,7 @@
                         margin: [12, 12, 14, 12],
                         filename: view === 'vocab'
                             ? `CAT_Lexicon_${new Date().toISOString().split('T')[0]}.pdf`
-                            : `CAT_Editorial_${currentArticle?.date || 'Article'}.pdf`,
+                            : `CAT_Editorial_${currentArticle ? currentArticle.date : 'Article'}.pdf`,
                         image: { type: 'jpeg', quality: 0.98 },
                         pagebreak: { mode: ['css', 'legacy'] },
                         html2canvas: {
@@ -670,7 +664,7 @@
                                 >
                                     Lexicon
                                     <span className="font-mono text-[10px] text-subtle">
-                                        {articles.reduce((n, a) => n + (a.vocab?.length || 0), 0)}
+                                        {articles.reduce((n, a) => n + (a.vocab ? a.vocab.length : 0), 0)}
                                     </span>
                                 </button>
                             </nav>
@@ -698,31 +692,6 @@
                         </div>
                     </header>
 
-                    {/* Quiet fallback notice if data.json is empty or missing */}
-                    {dataSource === 'sample' && !dismissBanner && (
-                        <div className="no-print bg-surface border-b border-rule px-4 lg:px-6 py-2 flex items-center justify-between gap-4 text-xs text-muted">
-                            <div className="flex items-center gap-2.5 flex-wrap">
-                                <span className="inline-block w-1.5 h-1.5 rounded-full bg-accent shrink-0"></span>
-                                <span>{statusMessage}</span>
-                                <a
-                                    href="./data.json"
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="underline underline-offset-2 text-ink hover:text-accent inline-flex items-center gap-0.5"
-                                >
-                                    Inspect data.json <ArrowUpRightIcon size={12} />
-                                </a>
-                            </div>
-                            <button
-                                onClick={() => setDismissBanner(true)}
-                                className="p-1 text-subtle hover:text-ink shrink-0"
-                                aria-label="Dismiss notice"
-                            >
-                                <CloseIcon size={14} />
-                            </button>
-                        </div>
-                    )}
-
                     {/* ================= MAIN WORKSPACE ================= */}
                     <div className="flex flex-1 relative">
 
@@ -740,7 +709,7 @@
                                         Archive · {articles.length} {articles.length === 1 ? 'issue' : 'issues'}
                                     </span>
                                     <span className="font-mono text-[10px] uppercase tracking-wider text-subtle">
-                                        {dataSource === 'live' ? 'Synced' : 'Sample'}
+                                        30-Day Index
                                     </span>
                                 </div>
 
@@ -783,7 +752,7 @@
                                                                     {art.title}
                                                                 </span>
                                                                 <span className="block font-mono text-[10px] text-subtle mt-1">
-                                                                    {art.readTime} · {art.vocab?.length || 0} words
+                                                                    {art.readTime} · {art.vocab ? art.vocab.length : 0} words
                                                                 </span>
                                                             </button>
                                                         );
@@ -1218,15 +1187,15 @@
                                                                 ))}
                                                             </ol>
 
-                                                            {(m.synonyms?.length > 0 || m.antonyms?.length > 0) && (
+                                                            {((m.synonyms && m.synonyms.length > 0) || (m.antonyms && m.antonyms.length > 0)) && (
                                                                 <div className="mt-3 pt-3 border-t border-rule/80 space-y-1 text-xs text-muted">
-                                                                    {m.synonyms?.length > 0 && (
+                                                                    {m.synonyms && m.synonyms.length > 0 && (
                                                                         <div>
                                                                             <span className="font-mono text-[10px] uppercase text-subtle mr-2">Synonyms</span>
                                                                             {m.synonyms.join(', ')}
                                                                         </div>
                                                                     )}
-                                                                    {m.antonyms?.length > 0 && (
+                                                                    {m.antonyms && m.antonyms.length > 0 && (
                                                                         <div>
                                                                             <span className="font-mono text-[10px] uppercase text-subtle mr-2">Antonyms</span>
                                                                             {m.antonyms.join(', ')}
@@ -1249,7 +1218,7 @@
                         </div>
                     )}
 
-                    {/* Quiet Toast Message (Replaces alert()) */}
+                    {/* Quiet Toast Message */}
                     {toast && (
                         <div className="no-print fixed bottom-5 right-5 z-50 bg-ink text-paper text-xs px-4 py-2.5 rounded-md shadow-lg animate-entry">
                             {toast}
